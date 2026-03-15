@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div class="container mt-5">
+    <h1 class="mb-4 text-center">Cloud Book Manager</h1>
+
+    <div class="card mb-4 shadow-sm">
+        <div class="card-body">
+            <h5 class="card-title" id="formTitle">Add a New Book</h5>
+            <form id="bookForm">
+                <input type="hidden" id="bookId">
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label>Title *</label>
+                        <input type="text" class="form-control" id="title" required>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <label>Price *</label>
+                        <input type="number" class="form-control" id="price" step="0.01" required>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label>Genre</label>
+                        <input type="text" class="form-control" id="genre">
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label>Image Filename (Extra Credit)</label>
+                        <input type="text" class="form-control" id="image" placeholder="e.g. cover.jpg">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success" id="saveBtn">Save Book</button>
+                <button type="button" class="btn btn-secondary d-none" id="cancelBtn" onclick="resetForm()">Cancel</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Genre</th>
+                        <th>Price</th>
+                        <th>Image File</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="bookTableBody">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    const API_URL = 'https://us-central1-first-project-485501.cloudfunctions.net/bookAppApi';
+
+    // 1. Fetch and Display Books (GET)
+    async function fetchBooks() {
+        const response = await fetch(API_URL);
+        const books = await response.json();
+        const tbody = document.getElementById('bookTableBody');
+        tbody.innerHTML = '';
+
+        books.forEach(book => {
+            tbody.innerHTML += `
+                <tr>
+                    <td>${book.Title}</td>
+                    <td>${book.Genre || 'N/A'}</td>
+                    <td>$${parseFloat(book.Price).toFixed(2)}</td>
+                    <td>${book.Image || 'No image'}</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" onclick="editBook('${book.id}', '${book.Title}', '${book.Price}', '${book.Genre}', '${book.Image}')">Edit</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteBook('${book.id}')">Delete</button>
+                    </td>
+                </tr>
+            `;
+        });
+    }
+
+    // 2. Add or Update a Book (POST / PUT)
+    document.getElementById('bookForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const id = document.getElementById('bookId').value;
+        const bookData = {
+            Title: document.getElementById('title').value,
+            Price: parseFloat(document.getElementById('price').value),
+            Genre: document.getElementById('genre').value,
+            Image: document.getElementById('image').value
+        };
+
+        const method = id ? 'PUT' : 'POST';
+        // If updating (PUT), we append the ID to the URL path, or pass it in body. The backend accepts both.
+        const url = id ? `${API_URL}/${id}` : API_URL;
+        if (id) bookData.id = id;
+
+        await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bookData)
+        });
+
+        resetForm();
+        fetchBooks();
+    });
+
+    // 3. Delete a Book (DELETE)
+    async function deleteBook(id) {
+        if (confirm('Are you sure you want to delete this book?')) {
+            await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            fetchBooks();
+        }
+    }
+
+    // Helper: Populate form for editing
+    function editBook(id, title, price, genre, image) {
+        document.getElementById('bookId').value = id;
+        document.getElementById('title').value = title;
+        document.getElementById('price').value = price;
+        document.getElementById('genre').value = genre !== 'undefined' ? genre : '';
+        document.getElementById('image').value = image !== 'undefined' ? image : '';
+        
+        document.getElementById('formTitle').innerText = 'Edit Book';
+        document.getElementById('cancelBtn').classList.remove('d-none');
+    }
+
+    // Helper: Reset form
+    function resetForm() {
+        document.getElementById('bookForm').reset();
+        document.getElementById('bookId').value = '';
+        document.getElementById('formTitle').innerText = 'Add a New Book';
+        document.getElementById('cancelBtn').classList.add('d-none');
+    }
+
+    // Load books on page load
+    fetchBooks();
+</script>
+
+</body>
+</html>
